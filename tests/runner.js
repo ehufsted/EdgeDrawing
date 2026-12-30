@@ -4,7 +4,7 @@
 // browser; run-tests.mjs strips it to text under node/deno. Same test modules both
 // ways. (Copied from PaintByNumbers'.)
 
-import { mulberry32 } from '../src/shim/random.js';
+import { mulberry32 } from './random.js';
 
 const html = [];
 export const say = (s) => html.push(s);

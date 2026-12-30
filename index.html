@@ -125,6 +125,8 @@
   .canvaswrap canvas { display: block; cursor: crosshair; }
   /* an edit tool on: a finger draws, rather than scrolling the page or opening a menu */
   .canvaswrap canvas.editing { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  /* the eraser's size under the pointer (app/edit.js): over the preview, never catching the pointer */
+  #eraserRing { position: fixed; box-sizing: border-box; border-radius: 50%; border: 1.5px solid #e0303f; box-shadow: 0 0 0 1px #ffffffb0, inset 0 0 0 1px #ffffffb0; pointer-events: none; z-index: 5; }
 
   footer {
     flex: 0 0 auto; border-top: 1px solid var(--line); padding: 6px 12px;
@@ -403,7 +405,7 @@
           </div>
           <p class="note">Takes out every wiggle shorter than the length scale, the same everywhere. It does not hold to the smallest bend: a longer scale leaves fewer tight places.</p>
         </div>
-        <div class="row" id="strayRow" title="how far the line may move off the traced edges: relax, merge and cut keep within it, and no fitted arc passes farther than it from its corner">
+        <div class="row" id="strayRow" title="how far the line may move off the traced edges: relax keeps within it, and no fitted arc passes farther than it from its corner">
           <label for="maxStray">Stray at most</label>
           <input type="number" id="maxStray" class="len" min="0" step="any">
           <span class="unit u"></span>
@@ -424,34 +426,12 @@
             <option value="dubins">Curves at the bend (Dubins)</option>
           </select>
         </div>
-        <div class="row" id="walkRow" title="how the traced line goes through junctions">
-          <label for="walk">Through junctions</label>
-          <select id="walk">
-            <option value="step">Straightest next step</option>
-            <option value="pairs">Straightest pairing overall</option>
-          </select>
-        </div>
-        <div class="row" id="fixRow" title="after the line is fitted: what happens to a corner too tight for the bend (not with steering, which has none)">
-          <label for="bendFix">Tight corners</label>
-          <select id="bendFix">
-            <option value="none">Report them</option>
-            <option value="merge">Merge into one corner</option>
-            <option value="remove">Cut their points out</option>
-          </select>
-        </div>
-        <div class="row" title="with a bend, the traced edges are smoothed so the line can follow them">
-          <label for="bendSmooth">Edge smoothing</label>
-          <select id="bendSmooth">
-            <option value="uniform">Everywhere, at two radii</option>
-            <option value="tight">Only where tighter than the bend</option>
-          </select>
-        </div>
         <div class="row" title="the finished line refitted as the fewest arcs that stay within this of it, none tighter than the smallest bend: far fewer bends, though steered lines tend to come out wavy; 0 = off">
           <label for="bendTol">Fewer bends, within</label>
           <input type="number" id="bendTol" class="len" min="0" step="any">
           <span class="unit u"></span>
         </div>
-        <p class="note">These act only with a smallest bend above 0 (Fewer bends works without one); merge and cut keep within the stray above. The figures show how many places stay tight and how far the line strays from the edges.</p>
+        <p class="note">Dubins joins act only with a smallest bend above 0 (Fewer bends works without one). The statistics show how many places stay tight and how far the line strays from the edges.</p>
       </div>
     </details>
 
@@ -511,6 +491,7 @@
     </div>
     <div class="stage" id="stage">
       <div class="canvaswrap" id="wrap"><canvas id="view"></canvas></div>
+      <div id="eraserRing" hidden></div>
     </div>
   </section>
 </main>

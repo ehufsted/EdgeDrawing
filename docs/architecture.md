@@ -6,14 +6,15 @@ header explains its reasoning; this page is what holds across modules.
 ## Layers
 
 ```
-shim/      image resize and blur, mulberry32 (copied from PaintByNumbers)
-core/      units (settings, MEDIA), color, raster (the work grid), style (the
+shim/      image resize and blur (copied from PaintByNumbers)
+core/      units (settings, presets), color, raster (the work grid), style (the
            filter chain), edges (Canny + thinning), graph (pixels -> junctions
            and chains, clean-up, gap linking), route (one line, Eulerian),
            arcs (straights and arcs, measurements), bends (keeping to
-           the bend: Dubins joins, merge / remove / optimize, the stray),
-           dubins (shortest paths under a turning radius), svg, printout,
-           project; and, copied, kuwahara, steer, features
+           the bend: steering, Fourier, relax, Dubins joins, the stray),
+           refit (fewer bends), dubins (shortest paths under a turning
+           radius), edits (hand edits), marks (ticks, bend numbers), svg,
+           printout, project; and, copied, kuwahara, steer, features
 pipeline.js  the whole chain, with its stage cache; imports core/ only
 worker.js  wraps pipeline.js and keeps the image and the cache between runs
 app.js     UI; the only DOM user (plus svg.downloadFile)
@@ -61,10 +62,10 @@ smaller than its bend.
 
 ## Determinism
 
-No randomness and no clocks: the 2-opt works to a fixed budget of evaluations,
-the matching repair to a fixed number of passes, and every sort breaks ties by
-index. So the same image and settings give the same plan, byte for byte (the
-harness checks it), which is why projects store settings, not the plan.
+No randomness and no clocks: the matching repair works to a fixed number of
+passes, and every sort breaks ties by index. So the same image and settings
+give the same plan, byte for byte (the harness checks it), which is why
+projects store settings, not the plan.
 
 ## Stage cache
 
@@ -86,8 +87,8 @@ count as one).
   (up to 5 mm longer per end) cut the odd nodes from 588 to 224.
 - Retracing along the graph to pair odd nodes is often far longer than a
   straight: "over a line again" retraced 42% of the line; "whichever is
-  shorter" 1% (so it is the default for a pen).
-- In wire mode most tight corners are where a stroke ends and the line turns
+  shorter" 1% (so it is the default).
+- With a bend radius, most tight corners are where a stroke ends and the line turns
   back (a hairpin) or a join leaves it at a sharp angle. Corner loops fix them
   but add about 20 mm of wire each; see docs/TODO.md for the planned fix.
 
@@ -287,3 +288,13 @@ numbers and bend table show only with Fewer bends above 0. The plan says
 whether it was refitted (`refitted`), and the marks and files follow the plan,
 so while a refit is on its way the old plan's thousands of arcs are not
 numbered. The Figures section is now Statistics.
+
+## Experiments removed (2026-12-30)
+
+The paired walk (`walk: 'pairs'`), the tight-corner fixes merge and remove
+(`bendFix`) and tight-only edge smoothing (`bendSmooth: 'tight'`) were taken
+out: none was chosen, steering made the fixes moot (it leaves no tight
+corner), and the paired walk changed little (most junctions have three
+chains). The tables above keep their numbers as history. Left in Experimental
+smoothing: Dubins joins and Fewer bends. The harness's seeded random numbers
+moved from src/shim to tests/, as only the fixtures use them.

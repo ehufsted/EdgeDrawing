@@ -21,7 +21,8 @@
 ## Better lines for wire
 
 Tried on branch `curvature` (2026-11-19): Dubins joins, the paired walk, tight-only
-smoothing, merge / remove / optimize; see docs/architecture.md for the numbers.
+smoothing, merge / remove / optimize; see docs/architecture.md for the numbers
+(the paired walk, merge / remove and tight-only smoothing were removed 2026-12-30).
 
 - **Direction-aware joins.** With Dubins joins, choose bridges and odd-node pairs
   by Dubins length (the turn they force), not the straight

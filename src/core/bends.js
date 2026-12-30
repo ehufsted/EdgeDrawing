@@ -28,18 +28,6 @@
 // radius (core/dubins.js). The strokes are smoothed and fitted on their own, so
 // the corner where a join met a stroke is gone: the join is tangent to both.
 //
-// TIGHT CORNERS FIXED after the fit (fix; not with 'pid', which has none), each
-// held to MAX STRAY mm from the traced edges:
-//   'merge'     a tight corner and its neighbours, as few as it takes, become
-//               ONE corner where the straights either side of them meet, which
-//               then has room for the smallest radius (stray: how far the
-//               merged corners were from that new one); where those straights
-//               run the same way (a notch in a straight), the run is straightened
-//   'remove'    the tightest corner's point is dropped, the line going straight
-//               from the point before to the point after, and the line refitted;
-//               repeated while any corner is tight and dropping keeps within the
-//               stray
-//
 // THE STRAY BUDGET HOLDS FOR THE ARCS TOO (fitArcs' maxDev): the smallest bend in
 // a sharp V sits far back from the tip (3 mm in a 15° V cuts 20 mm off it), so
 // such a corner is reported tight rather than silently losing its tip.
@@ -51,13 +39,12 @@ import { routePolyline, fitArcs, samplePath } from './arcs.js';
 import { dubins } from './dubins.js';
 import { PID_D_MAX } from './units.js';
 
-const MAX_ROUNDS = 200;
 const OPT_ITER = 400;
 
 /**
  * @param {[{pts, kind}]} runs  core/route.js
- * @param {{minRadius, tol, loops, smoothing?:'pid'|'fourier'|'optimize'|'none', joins?:'straight'|'dubins', fix?:'none'|'merge'|'remove', maxStray?:number,
- *          fourierScale?:number, pid?:{look:number, p:number, i:number, d:number}}} o
+ * @param {{minRadius, tol, loops, smoothing?:'pid'|'fourier'|'optimize'|'none', joins?:'straight'|'dubins', maxStray?:number,
+ *          fourierScale?:number, pid?:{look:number, p:number, d:number}}} o
  * @returns {{path, tight, loops, stray:{max, mean}}}
  */
 export function fitLine(runs, o) {
@@ -83,18 +70,7 @@ export function fitLine(runs, o) {
     // the stray budget holds for the arcs too: a bend that would cut a sharp V's tip
     // off by more than it is a tight corner, not a silent loss of the tip
     const arcOpts = { minRadius: minR, tol: o.tol, loops: o.loops, maxDev: minR > 0 ? maxStray : 0 };
-    let f = fitArcs(pp, kk, arcOpts);
-    if (minR > 0 && (o.fix === 'merge' || o.fix === 'remove') && f.tight.length) {
-      const fixer = o.fix === 'merge' ? mergeRound : removeRound;
-      const idx = Array.from({ length: pp.length / 2 }, (_, i) => i);
-      const orig = pp;
-      for (let round = 0; round < MAX_ROUNDS && f.tight.length; round++) {
-        const next = fixer(pp, kk, idx, orig, f.tight, minR, maxStray);
-        if (!next) break;
-        ({ pts: pp, kinds: kk } = next);
-        f = fitArcs(pp, kk, arcOpts);
-      }
-    }
+    const f = fitArcs(pp, kk, arcOpts);
     fit.tight.push(...f.tight);
     fit.loops += f.loops;
     const n = pp.length / 2;
@@ -153,18 +129,6 @@ export function splitAtJoins(pts, kinds) {
   return pieces;
 }
 
-/** Largest distance from the original points idx[a]..idx[b] to the polyline q (flat). */
-function strayOver(orig, a, b, q) {
-  let worst = 0;
-  for (let k = a; k <= b; k++) {
-    const x = orig[2 * k], y = orig[2 * k + 1];
-    let best = Infinity;
-    for (let j = 0; j + 3 < q.length; j += 2) best = Math.min(best, segDist(x, y, q[j], q[j + 1], q[j + 2], q[j + 3]));
-    worst = Math.max(worst, best);
-  }
-  return worst;
-}
-
 function segDist(x, y, ax, ay, bx, by) {
   let dx = bx - ax, dy = by - ay;
   if (dx !== 0 || dy !== 0) {
@@ -172,96 +136,6 @@ function segDist(x, y, ax, ay, bx, by) {
     if (t > 1) { ax = bx; ay = by; } else if (t > 0) { ax += dx * t; ay += dy * t; }
   }
   return Math.hypot(x - ax, y - ay);
-}
-
-/** Rebuild pts/kinds/idx with the vertices in `drop` removed and `put` (index -> {x, y}) replacing others. */
-function rebuild(pts, kinds, idx, drop, put) {
-  const P = [], K = [], I = [];
-  const m = pts.length / 2;
-  for (let i = 0; i < m; i++) {
-    if (drop.has(i)) continue;
-    const q = put.get(i);
-    const x = q ? q.x : pts[2 * i], y = q ? q.y : pts[2 * i + 1];
-    // a dropped hairpin tip leaves its neighbours on one point: keep it once
-    if (P.length && Math.hypot(x - P[P.length - 2], y - P[P.length - 1]) < 1e-9) continue;
-    if (P.length) K.push(kinds[i - 1] ?? kinds[kinds.length - 1]);
-    P.push(x, y);
-    I.push(idx[i]);
-  }
-  idx.length = 0;
-  for (const v of I) idx.push(v);
-  return { pts: P, kinds: K };
-}
-
-/** 'remove': drop the tight corners' points, tightest first, none next to another dropped this round. */
-function removeRound(pts, kinds, idx, orig, tight, minR, maxStray) {
-  const drop = new Set();
-  for (const t of [...tight].sort((a, b) => a.r - b.r)) {
-    const i = t.i;
-    if (drop.has(i - 1) || drop.has(i + 1) || i <= 0 || i >= pts.length / 2 - 1) continue;
-    const q = [pts[2 * i - 2], pts[2 * i - 1], pts[2 * i + 2], pts[2 * i + 3]];
-    if (strayOver(orig, idx[i - 1], idx[i + 1], q) > maxStray) continue;
-    drop.add(i);
-  }
-  if (!drop.size) return null;
-  return rebuild(pts, kinds, idx, drop, new Map());
-}
-
-/**
- * 'merge': each tight corner, with as few neighbours as it takes (up to 8),
- * becomes one corner where the straights either side of them meet, if that
- * corner has room for the smallest radius and keeps within the stray.
- */
-function mergeRound(pts, kinds, idx, orig, tight, minR, maxStray) {
-  const m = pts.length / 2;
-  const P = (i) => [pts[2 * i], pts[2 * i + 1]];
-  const busy = new Uint8Array(m);
-  const drop = new Set(), put = new Map();
-  for (const t of [...tight].sort((a, b) => a.r - b.r)) {
-    let i0 = t.i, i1 = t.i;
-    if (busy[i0]) continue;
-    for (let grow = 0; grow < 8; grow++) {
-      if (i0 < 1 || i1 > m - 2) break;
-      const A = P(i0 - 1), A1 = P(i0), B0 = P(i1), B = P(i1 + 1);
-      let ok = false, V = null;
-      const ux = A1[0] - A[0], uy = A1[1] - A[1], uL = Math.hypot(ux, uy);
-      const vx = B[0] - B0[0], vy = B[1] - B0[1], vL = Math.hypot(vx, vy);
-      if (uL > 1e-9 && vL > 1e-9) {
-        const u = [ux / uL, uy / uL], v = [vx / vL, vy / vL];
-        const cr = u[0] * v[1] - u[1] * v[0];
-        const th = Math.atan2(Math.abs(cr), u[0] * v[0] + u[1] * v[1]);
-        if (Math.abs(cr) > 1e-9 && th < Math.PI - 0.05) {
-          const bx = B[0] - A[0], by = B[1] - A[1];
-          const lam = (bx * v[1] - by * v[0]) / cr, mu = (u[0] * by - u[1] * bx) / cr;
-          const tt = minR * Math.tan(th / 2);
-          if (lam >= tt && mu >= tt) { V = [A[0] + lam * u[0], A[1] + lam * u[1]]; ok = true; }
-        } else if (u[0] * v[0] + u[1] * v[1] > 0) {
-          // the straights either side run the same way (a notch in a straight): no corner at all
-          ok = true;
-        }
-      }
-      const q = V ? [A[0], A[1], V[0], V[1], B[0], B[1]] : [A[0], A[1], B[0], B[1]];
-      if (ok && strayOver(orig, idx[i0 - 1], idx[i1 + 1], q) <= maxStray) {
-        let free = true;
-        for (let k = i0 - 1; k <= i1 + 1; k++) if (busy[k]) free = false;
-        if (free) {
-          for (let k = i0 - 1; k <= i1 + 1; k++) busy[k] = 1;
-          if (V) {
-            for (let k = i0 + 1; k <= i1; k++) drop.add(k);
-            put.set(i0, { x: V[0], y: V[1] });
-          } else for (let k = i0; k <= i1; k++) drop.add(k);
-        }
-        break;
-      }
-      // grow toward the shorter neighbouring straight
-      const before = i0 >= 2 ? Math.hypot(pts[2 * i0 - 2] - pts[2 * i0 - 4], pts[2 * i0 - 1] - pts[2 * i0 - 3]) : Infinity;
-      const after = i1 <= m - 3 ? Math.hypot(pts[2 * i1 + 4] - pts[2 * i1 + 2], pts[2 * i1 + 5] - pts[2 * i1 + 3]) : Infinity;
-      if (before === Infinity && after === Infinity) break;
-      if (before <= after) i0--; else i1++;
-    }
-  }
-  if (!drop.size && !put.size) return null;
-  return rebuild(pts, kinds, idx, drop, put);
 }
 
 /**

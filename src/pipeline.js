@@ -76,13 +76,13 @@ export function runPipeline(rgba, settings, opts = {}) {
   const px = Math.sqrt(sx * sy);
 
   // B: the edge graph
-  const { smooth, tight } = edgeSmoothing(s);
+  const smooth = 2 * s.minRadius;   // a line cannot bend round a detail much smaller than its bend
   const B = stage('B', keyB, () => {
     progress('finding edges');
     const E = cannyEdges(A.lum, w, h, s.edgeScale / px, s.edgeAmount);
     progress('tracing edges');
     const raw = traceGraph(E.edge, w, h, sx, sy);
-    const g = cleanGraph(raw, { minFeature: s.minFeature, minLength: s.minLength, simplify: s.simplify, smooth, tight });
+    const g = cleanGraph(raw, { minFeature: s.minFeature, minLength: s.minLength, simplify: s.simplify, smooth });
     return { graph: g, high: E.high };
   });
 
@@ -101,18 +101,18 @@ export function runPipeline(rgba, settings, opts = {}) {
   // C: one line
   // the start is kept as a fraction of the canvas (across, down), so a new size keeps it in its place
   const start = s.start && isFinite(s.start.x) && isFinite(s.start.y) ? { x: s.start.x * geo.W, y: s.start.y * geo.H } : null;
-  const keyC = [keyE, s.retrace, start, s.closed, s.walk];
+  const keyC = [keyE, s.retrace, start, s.closed];
   const C = stage('C', keyC, () => {
     progress('joining into one line');
-    return routeGraph(E.graph, { retrace: s.retrace, start, closed: s.closed, walk: s.walk });
+    return routeGraph(E.graph, { retrace: s.retrace, start, closed: s.closed });
   });
 
   // D: straights and arcs
-  const keyD = [keyC, s.minRadius, s.simplify, s.loops, s.lineWidth, s.smoothing, s.joinShape, s.bendFix, s.maxStray,
+  const keyD = [keyC, s.minRadius, s.simplify, s.loops, s.lineWidth, s.smoothing, s.joinShape, s.maxStray,
     s.smoothing === 'fourier' ? s.fourierScale : null, s.smoothing === 'pid' ? [s.pidLook, s.pidP, s.pidD] : null, s.bendTol];
   const D = stage('D', keyD, () => {
     progress('fitting arcs');
-    const fit = fitLine(C.runs, { minRadius: s.minRadius, tol: s.simplify, loops: s.loops, smoothing: s.smoothing, joins: s.joinShape, fix: s.bendFix, maxStray: s.maxStray,
+    const fit = fitLine(C.runs, { minRadius: s.minRadius, tol: s.simplify, loops: s.loops, smoothing: s.smoothing, joins: s.joinShape, maxStray: s.maxStray,
       fourierScale: s.fourierScale, pid: { look: s.pidLook, p: s.pidP, d: s.pidD } });
     if (s.bendTol > 0 && fit.path.segs.length) {
       // fewer bends: refitted as the fewest arcs within bendTol of the line, never
@@ -175,25 +175,14 @@ export function runPipeline(rgba, settings, opts = {}) {
 }
 
 /**
- * A line cannot bend round a detail much smaller than its bend: the edges are
- * smoothed at two radii at least, or (bendSmooth 'tight') only where they turn
- * tighter than the bend.
- */
-function edgeSmoothing(s) {
-  const tightOnly = s.bendSmooth === 'tight' && s.minRadius > 0;
-  return { smooth: tightOnly ? 0 : 2 * s.minRadius, tight: tightOnly ? s.minRadius : 0 };
-}
-
-/**
  * The keys of stages A (the work raster) and B (the edge graph): what they are
  * made from. Exported so the app can tell whether a run in progress makes the
  * same edges a new one needs (then it is worth letting it finish).
  */
 export function edgeKeys(settings, imageKey) {
   const s = { ...DEFAULTS, ...settings };
-  const { smooth, tight } = edgeSmoothing(s);
   const keyA = [imageKey ?? null, s.gamma, s.brightness, s.saturation, s.widthMm, s.heightMm, s.precision, chainOf(s.style || defaultStyle())];
-  const keyB = [keyA, s.edgeScale, s.edgeAmount, s.minFeature, s.minLength, s.simplify, smooth, tight];
+  const keyB = [keyA, s.edgeScale, s.edgeAmount, s.minFeature, s.minLength, s.simplify, s.minRadius];   // the bend sets the smoothing
   return { keyA, keyB };
 }
 
