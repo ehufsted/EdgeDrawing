@@ -53,21 +53,13 @@ or a length of wire can be bent to.
     bend: a longer scale leaves fewer tight places.
   - *Relax the whole line*: every point bending tighter than the smallest bend
     moves toward its neighbours, within *Stray at most* (needs a bend above 0).
+    The stray holds for every fitted line's arcs too: a bend that would cut a
+    sharp tip off by more is reported as tight instead.
   - *None*: straights and arcs fitted to the traced line as it is.
-- **Experimental smoothing** (closed by default; with a bend above 0):
+- **Experimental smoothing** (shown with *Show experimental smoothing*):
   - *Joins: curves at the bend (Dubins)*: every join becomes the shortest path
     that leaves a stroke the way it was going and meets the next stroke the way
     that one goes, never tighter than the bend.
-  - *Through junctions: straightest pairing overall*: at every junction the
-    ways in and out are paired straightest first, and the pieces spliced into one
-    line, instead of choosing the straightest next step as it goes.
-  - *Tight corners* left after the fit (not with steering, which leaves none):
-    report them; *merge* a tight corner and its neighbours into one corner that
-    has room; or *cut their points out* one by one, within *Stray at most* (the
-    arcs too: a bend that would cut a sharp tip off by more is reported as tight
-    instead).
-  - *Edge smoothing: only where tighter than the bend*, instead of everywhere at
-    two radii.
   - *Fewer bends, within* (off by default): the finished line is refitted as the
     fewest arcs that stay within this of it, none tighter than the smallest
     bend: about a tenth of the bends, but a steered line comes out wavy (it

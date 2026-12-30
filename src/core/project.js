@@ -5,7 +5,7 @@
 //     units, settings: {...units.DEFAULTS, style (core/style.js), edits (core/edits.js)},
 //     display: {ink, paper, ticks, bendNums, tickMm, markSize} }
 //
-// THE PLAN IS NOT SAVED. It is deterministic (no randomness, and the 2-opt
+// THE PLAN IS NOT SAVED. It is deterministic (no randomness, and every search
 // works to a fixed budget, not a clock), so the same image and settings
 // rebuild it exactly. The IMAGE is the original file's bytes (a data URL), not
 // re-encoded pixels, so a lossy re-encode cannot move an edge. A sample is saved
@@ -34,7 +34,7 @@ const NUMS = {
 };
 /** The settings that are one of a few words. */
 const ENUMS = {
-  joinShape: ['straight', 'dubins'], walk: ['step', 'pairs'], smoothing: ['pid', 'fourier', 'optimize', 'none'], bendFix: ['none', 'merge', 'remove'], bendSmooth: ['uniform', 'tight'],
+  joinShape: ['straight', 'dubins'], smoothing: ['pid', 'fourier', 'optimize', 'none'],
 };
 const BOOLS = ['closed', 'loops', 'retrace'];
 

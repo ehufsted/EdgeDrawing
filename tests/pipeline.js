@@ -66,9 +66,8 @@ export function run() {
   // every bend option: still one continuous line, tangent except at the tight corners it reports
   const wire = { ...base, minRadius: 3, lineWidth: 1.2 };
   const variants = [
-    { joinShape: 'dubins' }, { walk: 'pairs' }, { bendSmooth: 'tight' },
-    { bendFix: 'merge' }, { bendFix: 'remove' }, { smoothing: 'optimize' }, { smoothing: 'fourier' }, { smoothing: 'pid' }, { smoothing: 'pid', joinShape: 'dubins', walk: 'pairs' },
-    { joinShape: 'dubins', walk: 'pairs', bendSmooth: 'tight', bendFix: 'merge' },
+    { joinShape: 'dubins' }, { smoothing: 'optimize' }, { smoothing: 'fourier' }, { smoothing: 'pid' },
+    { smoothing: 'pid', joinShape: 'dubins' }, { smoothing: 'optimize', joinShape: 'dubins' },
   ];
   const plainW = runPipeline(rings, wire, {});
   for (const v of variants) {
